@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Northline</title>
+  <meta name="description" content="Northline is an original first-person campaign. Restore a seized coastal relay across three missions.">
+  <meta name="theme-color" content="#07090b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2307090b'/%3E%3Cpath d='M4 22 L16 6 L28 22' fill='none' stroke='%23e0a24a' stroke-width='2'/%3E%3Cpath d='M8 22 H24' stroke='%23e8e2d4' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="ui">
+    <section id="screen-menu" class="screen on">
+      <div class="panel">
+        <p class="kicker">Original campaign</p>
+        <h1>NORTHLINE</h1>
+        <p class="sub">A coastal relay has gone dark. Move through three missions, restore the chain, and get your team off the shore.</p>
+        <div class="row">
+          <button class="primary" id="btn-campaign">Campaign</button>
+          <button id="btn-continue" disabled>Continue</button>
+          <button class="ghost" id="btn-how">How to play</button>
+        </div>
+        <p class="rating">Teen · fictional combat · not part of the kids games</p>
+      </div>
+    </section>
+
+    <section id="screen-how" class="screen">
+      <div class="panel">
+        <p class="kicker">Field card</p>
+        <h2>How to play</h2>
+        <p class="help">
+          Desktop: click to look. WASD move, mouse aim, left click fire, right click aim down sights, R reload, E use, Shift sprint, C crouch, Space jump, Esc pause.<br>
+          Phone or tablet: left stick moves, right stick looks, FIRE shoots, USE interacts, RELOAD refills the rifle.<br>
+          Clear each objective, keep moving between cover, and finish the mission to unlock the next one. Progress stays in this browser.
+        </p>
+        <div class="row"><button class="primary" id="btn-how-back">Back</button></div>
+      </div>
+    </section>
+
+    <section id="screen-campaign" class="screen">
+      <div class="panel">
+        <p class="kicker">Campaign</p>
+        <h2>Northline Relay</h2>
+        <p class="sub">Three operations. Each one opens the next.</p>
+        <div class="mission-list" id="mission-list"></div>
+        <div class="row"><button class="ghost" id="btn-campaign-back">Back</button></div>
+      </div>
+    </section>
+
+    <section id="screen-brief" class="screen">
+      <div class="panel">
+        <p class="kicker" id="brief-kicker">Mission</p>
+        <h2 id="brief-title">Low Tide</h2>
+        <p class="sub" id="brief-story"></p>
+        <div class="brief-grid">
+          <div>
+            <p class="kicker">Objectives</p>
+            <ul id="brief-objectives"></ul>
+          </div>
+          <div>
+            <p class="kicker">Conditions</p>
+            <p class="statline" id="brief-conditions"></p>
+          </div>
+        </div>
+        <div class="row">
+          <button class="primary" id="btn-deploy">Deploy</button>
+          <button class="ghost" id="btn-brief-back">Back</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-pause" class="screen">
+      <div class="panel">
+        <p class="kicker">Paused</p>
+        <h2 id="pause-title">Low Tide</h2>
+        <p class="sub">The relay is still dark. Resume when you are ready.</p>
+        <div class="row">
+          <button class="primary" id="btn-resume">Resume</button>
+          <button id="btn-restart">Restart mission</button>
+          <button class="ghost" id="btn-abort">Abort to campaign</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-dead" class="screen">
+      <div class="panel">
+        <p class="kicker">Operator down</p>
+        <h2>Mission failed</h2>
+        <p class="sub">You were hit hard enough to drop. Restart the mission and try a different route through cover.</p>
+        <div class="row">
+          <button class="primary" id="btn-retry">Retry mission</button>
+          <button class="ghost" id="btn-dead-abort">Abort to campaign</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-debrief" class="screen">
+      <div class="panel">
+        <p class="kicker">Debrief</p>
+        <h2 id="debrief-title">Mission complete</h2>
+        <p class="sub" id="debrief-story"></p>
+        <p class="statline" id="debrief-stats"></p>
+        <div class="row">
+          <button class="primary" id="btn-next">Next mission</button>
+          <button class="ghost" id="btn-debrief-campaign">Campaign</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-ending" class="screen">
+      <div class="panel">
+        <p class="kicker">Campaign complete</p>
+        <h2>Relay restored</h2>
+        <p class="sub" id="ending-story"></p>
+        <div class="row">
+          <button class="primary" id="btn-ending-campaign">Return to campaign</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="hud">
+      <div id="damage"></div>
+      <div id="hurt-dir"></div>
+      <div class="topbar">
+        <div class="objective">
+          <div class="label" id="obj-label">Objective</div>
+          <div class="text" id="obj-text">Move inland</div>
+        </div>
+        <div class="compass" id="compass"></div>
+      </div>
+      <div id="crosshair"></div>
+      <div id="hitmarker"></div>
+      <div id="prompt">USE</div>
+      <div id="subs"></div>
+      <div class="bottombar">
+        <div class="vitals">
+          <div id="health-label">HEALTH</div>
+          <div class="bar" id="health-bar"><span></span></div>
+        </div>
+        <div class="ammo"><span id="ammo-mag">30</span> <span id="ammo-reserve">/ 90</span><small id="weapon-name">M4 PATTERN RIFLE</small></div>
+      </div>
+      <div id="touch">
+        <div class="stick" id="stick-move"><div class="knob"></div></div>
+        <div class="stick" id="stick-look"><div class="knob"></div></div>
+        <button class="touch-btn" id="btn-fire">FIRE</button>
+        <button class="touch-btn" id="btn-use">USE</button>
+        <button class="touch-btn" id="btn-reload">RELOAD</button>
+        <button class="touch-btn" id="btn-pause">PAUSE</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
