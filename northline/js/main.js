@@ -64,6 +64,7 @@ const state = {
   regenDelay: 0,
   subtitleT: 0,
   menuAngle: 0,
+  tracers: [],
 };
 
 const ui = {
@@ -119,6 +120,8 @@ function openBrief(index) {
 function clearEnemies() {
   state.enemies.forEach((e) => scene.remove(e.mesh));
   state.enemies = [];
+  state.tracers.forEach((item) => scene.remove(item.line));
+  state.tracers = [];
 }
 
 function startMission(index) {
@@ -144,11 +147,11 @@ function startMission(index) {
   state.hurtFlash = 0;
   state.regenDelay = 0;
   world.enemySpawns.forEach((s) => state.enemies.push(new Enemy(scene, s.x, s.z)));
-  flashlight.intensity = state.mission.theme === "dusk" ? 0.15 : 2.4;
+  flashlight.intensity = state.mission.theme === "dusk" || state.mission.theme === "dawn" ? 0.2 : 2.4;
   state.mode = "playing";
   showScreen("hud");
   updateObjectiveHud();
-  setSubtitle("OVERLORD", state.mission.story, 6);
+  setSubtitle("OVERLORD", state.mission.radio || state.mission.story, 6);
   input.requestLock();
 }
 
@@ -244,6 +247,7 @@ function tryShoot() {
   state.fireCd = 0.1;
   state.recoil = Math.min(0.12, state.recoil + 0.035);
   muzzle.intensity = 3.5;
+  if (rifle.userData.flash) rifle.userData.flash.material.opacity = 0.95;
   audio.shot();
 
   const spread = (state.ads ? 0.004 : 0.014) + Math.hypot(state.player.vx, state.player.vz) * 0.0015;
@@ -274,13 +278,39 @@ function tryShoot() {
   }
 
   const worldHit = ray.intersectObjects(world.solids, false)[0];
+  const end = bestEnemy && (!worldHit || bestDist < worldHit.distance)
+    ? camera.position.clone().addScaledVector(dir, bestDist)
+    : worldHit
+      ? worldHit.point
+      : camera.position.clone().addScaledVector(dir, 40);
+  spawnTracer(camera.position.clone().add(new THREE.Vector3(0.15, -0.12, 0).applyQuaternion(camera.quaternion)), end);
+
   if (bestEnemy && (!worldHit || bestDist < worldHit.distance)) {
     state.hits += 1;
     audio.hit();
     flashHit();
     const killed = bestEnemy.hurt(headshot ? 100 : 34);
     if (killed) state.kills += 1;
+  } else if (worldHit) {
+    spawnSpark(worldHit.point);
   }
+}
+
+function spawnTracer(from, to) {
+  const geo = new THREE.BufferGeometry().setFromPoints([from, to]);
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffe0a8, transparent: true, opacity: 0.85 }));
+  scene.add(line);
+  state.tracers.push({ line, life: 0.06 });
+}
+
+function spawnSpark(point) {
+  const spark = new THREE.Mesh(
+    new THREE.SphereGeometry(0.06, 6, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffc27a })
+  );
+  spark.position.copy(point);
+  scene.add(spark);
+  state.tracers.push({ line: spark, life: 0.12 });
 }
 
 function flashHit() {
@@ -402,8 +432,13 @@ function updatePlaying(dt) {
   }
 
   state.enemies.forEach((enemy) => {
-    enemy.update(dt, state.player, world, audio, playerHit);
+    enemy.update(dt, state.player, world, audio, playerHit, state.enemies);
   });
+  world.tick(dt);
+  updateTracers(dt);
+  if (rifle.userData.flash) {
+    rifle.userData.flash.material.opacity = Math.max(0, rifle.userData.flash.material.opacity - dt * 14);
+  }
 
   if (state.regenDelay > 0) state.regenDelay -= dt;
   else if (state.health < 100) state.health = Math.min(100, state.health + dt * 12);
@@ -417,6 +452,68 @@ function updatePlaying(dt) {
   document.getElementById("ammo-reserve").textContent = `/ ${state.reserve}`;
 
   updateCompass();
+  updateMinimap();
+  updateHurtDir();
+}
+
+function updateTracers(dt) {
+  state.tracers = state.tracers.filter((item) => {
+    item.life -= dt;
+    if (item.life > 0) return true;
+    scene.remove(item.line);
+    item.line.geometry?.dispose?.();
+    item.line.material?.dispose?.();
+    return false;
+  });
+}
+
+function updateHurtDir() {
+  const el = document.getElementById("hurt-dir");
+  if (!state.lastDamageFrom || state.hurtFlash <= 0 || !state.player) {
+    el.style.opacity = "0";
+    return;
+  }
+  const ang = Math.atan2(state.lastDamageFrom.x - state.player.x, state.lastDamageFrom.z - state.player.z);
+  const face = Math.atan2(-Math.sin(state.yaw), -Math.cos(state.yaw));
+  let rel = ang - face;
+  while (rel > Math.PI) rel -= Math.PI * 2;
+  while (rel < -Math.PI) rel += Math.PI * 2;
+  el.style.opacity = String(Math.min(1, state.hurtFlash * 2));
+  el.style.transform = `rotate(${rel}rad)`;
+}
+
+function updateMinimap() {
+  const canvas = document.getElementById("minimap");
+  if (!canvas || !state.player || !state.mission) return;
+  const g = canvas.getContext("2d");
+  const w = canvas.width;
+  g.clearRect(0, 0, w, w);
+  g.fillStyle = "rgba(8,12,14,0.2)";
+  g.beginPath();
+  g.arc(w / 2, w / 2, w / 2 - 2, 0, Math.PI * 2);
+  g.fill();
+  const scale = 1.7;
+  const plot = (x, z, color, size) => {
+    const dx = (x - state.player.x) * scale;
+    const dz = (z - state.player.z) * scale;
+    const rx = dx * Math.cos(state.yaw) - dz * Math.sin(state.yaw);
+    const rz = dx * Math.sin(state.yaw) + dz * Math.cos(state.yaw);
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(w / 2 + rx, w / 2 + rz, size, 0, Math.PI * 2);
+    g.fill();
+  };
+  state.enemies.forEach((enemy) => {
+    if (enemy.alive) plot(enemy.mesh.position.x, enemy.mesh.position.z, "#d4543c", 3);
+  });
+  const obj = currentObjective();
+  if (obj) plot(obj.x, obj.z, "#e0a24a", 4);
+  g.fillStyle = "#e8e2d4";
+  g.beginPath();
+  g.moveTo(w / 2, w / 2 - 6);
+  g.lineTo(w / 2 - 4, w / 2 + 5);
+  g.lineTo(w / 2 + 4, w / 2 + 5);
+  g.fill();
 }
 
 function updateCompass() {

@@ -14,9 +14,9 @@
   <div id="ui">
     <section id="screen-menu" class="screen on">
       <div class="panel">
-        <p class="kicker">Original campaign</p>
+        <p class="kicker">Test build · original campaign</p>
         <h1>NORTHLINE</h1>
-        <p class="sub">A coastal relay has gone dark. Move through three missions, restore the chain, and get your team off the shore.</p>
+        <p class="sub">A coastal relay has gone dark. Move through four missions, restore the chain, and get your team off the shore.</p>
         <div class="row">
           <button class="primary" id="btn-campaign">Campaign</button>
           <button id="btn-continue" disabled>Continue</button>
@@ -43,7 +43,7 @@
       <div class="panel">
         <p class="kicker">Campaign</p>
         <h2>Northline Relay</h2>
-        <p class="sub">Three operations. Each one opens the next.</p>
+        <p class="sub">Four operations. Each one opens the next.</p>
         <div class="mission-list" id="mission-list"></div>
         <div class="row"><button class="ghost" id="btn-campaign-back">Back</button></div>
       </div>
@@ -123,6 +123,7 @@
     <div id="hud">
       <div id="damage"></div>
       <div id="hurt-dir"></div>
+      <canvas id="minimap" width="148" height="148"></canvas>
       <div class="topbar">
         <div class="objective">
           <div class="label" id="obj-label">Objective</div>

@@ -55,9 +55,9 @@ function metalTexture(color) {
 
 function skyMaterial(theme) {
   const uniforms = {
-    top: { value: new THREE.Color(theme === "dusk" ? 0x1b2438 : theme === "bunker" ? 0x101418 : 0x050814) },
-    horizon: { value: new THREE.Color(theme === "dusk" ? 0xe08a4a : theme === "bunker" ? 0x1a2228 : 0x3a5570) },
-    sun: { value: new THREE.Vector3(theme === "dusk" ? -0.4 : 0.25, theme === "dusk" ? 0.18 : 0.42, -0.7).normalize() },
+    top: { value: new THREE.Color(theme === "dusk" ? 0x1b2438 : theme === "dawn" ? 0x6f8fb0 : theme === "bunker" ? 0x101418 : 0x050814) },
+    horizon: { value: new THREE.Color(theme === "dusk" ? 0xe08a4a : theme === "dawn" ? 0xf0b27a : theme === "bunker" ? 0x1a2228 : 0x3a5570) },
+    sun: { value: new THREE.Vector3(theme === "dusk" || theme === "dawn" ? -0.45 : 0.25, theme === "dusk" ? 0.18 : theme === "dawn" ? 0.12 : 0.42, -0.7).normalize() },
   };
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -96,6 +96,8 @@ export class World {
     this.interactables = [];
     this.enemySpawns = [];
     this.solids = [];
+    this.rain = null;
+    this.water = null;
     this.root = new THREE.Group();
     scene.add(this.root);
   }
@@ -115,6 +117,8 @@ export class World {
     this.interactables = [];
     this.enemySpawns = [];
     this.solids = [];
+    this.rain = null;
+    this.water = null;
   }
 
   addCollider(x, z, w, d, h = 3) {
@@ -181,16 +185,16 @@ export class World {
 
   lights(theme) {
     const hemi = new THREE.HemisphereLight(
-      theme === "dusk" ? 0xffd2b0 : theme === "bunker" ? 0xc5d4e0 : 0xc5d4ee,
+      theme === "dusk" ? 0xffd2b0 : theme === "dawn" ? 0xffe0c2 : theme === "bunker" ? 0xc5d4e0 : 0xc5d4ee,
       theme === "bunker" ? 0x3a342c : 0x3a4034,
       theme === "bunker" ? 0.85 : 1.05
     );
     this.root.add(hemi);
     const sun = new THREE.DirectionalLight(
-      theme === "dusk" ? 0xffc090 : theme === "bunker" ? 0xe8eef4 : 0xd5e2ff,
-      theme === "night" ? 1.15 : theme === "bunker" ? 0.55 : 1.25
+      theme === "dusk" ? 0xffc090 : theme === "dawn" ? 0xffd2a8 : theme === "bunker" ? 0xe8eef4 : 0xd5e2ff,
+      theme === "night" ? 1.15 : theme === "bunker" ? 0.55 : theme === "dawn" ? 1.05 : 1.25
     );
-    sun.position.set(theme === "dusk" ? -18 : 12, 24, 8);
+    sun.position.set(theme === "dusk" || theme === "dawn" ? -18 : 12, theme === "dawn" ? 16 : 24, 8);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.near = 1;
@@ -216,9 +220,9 @@ export class World {
   buildMission(mission) {
     this.clear();
     const theme = mission.theme;
-    this.scene.background = new THREE.Color(theme === "bunker" ? 0x0c1012 : 0x0a1016);
+    this.scene.background = new THREE.Color(theme === "bunker" ? 0x0c1012 : theme === "dawn" ? 0x8aa0b4 : 0x0a1016);
     this.scene.fog = new THREE.Fog(
-      theme === "dusk" ? 0x8a5a40 : theme === "bunker" ? 0x1a2228 : 0x1a2836,
+      theme === "dusk" ? 0x8a5a40 : theme === "dawn" ? 0xc4b09a : theme === "bunker" ? 0x1a2228 : 0x1a2836,
       theme === "bunker" ? 10 : 22,
       theme === "bunker" ? 42 : 78
     );
@@ -230,6 +234,7 @@ export class World {
 
     if (theme === "night") this.buildBeach();
     else if (theme === "dusk") this.buildYard();
+    else if (theme === "dawn") this.buildRoof();
     else this.buildBunker();
 
     mission.objectives.forEach((obj) => this.placeObjective(obj, theme));
@@ -239,6 +244,7 @@ export class World {
   spawnFor(theme) {
     if (theme === "night") return { x: 0, z: 36, yaw: 0 };
     if (theme === "dusk") return { x: 0, z: 26, yaw: 0 };
+    if (theme === "dawn") return { x: 0, z: 12, yaw: 0 };
     return { x: 0, z: 14, yaw: 0 };
   }
 
@@ -260,6 +266,8 @@ export class World {
     water.rotation.x = -Math.PI / 2;
     water.position.set(0, -0.08, 62);
     this.root.add(water);
+    this.water = water;
+    this.addRain();
 
     const concrete = new THREE.MeshStandardMaterial({ map: concreteTexture(), roughness: 0.82 });
     const rust = new THREE.MeshStandardMaterial({ map: metalTexture("#5a4638"), roughness: 0.7, metalness: 0.3 });
@@ -273,6 +281,10 @@ export class World {
     this.box(3.2, 1.4, 2.2, 6, 0.7, 10, rust);
     this.box(2.4, 1.1, 2.4, 2, 0.55, -2, dark);
     this.box(2.4, 1.1, 2.4, 4.6, 0.55, -2, dark);
+    this.sandbags(-12, 16);
+    this.sandbags(9, 15);
+    this.sandbags(-6, -6);
+    this.grassField();
     this.radar(-16, 4);
     this.radar(15, -10);
     this.boat(0, 50);
@@ -327,6 +339,10 @@ export class World {
     this.lamp(8, 2, 0xffc48a);
     this.lamp(-10, -8, 0x9ecbff);
     this.box(50, 3.2, 1, 0, 1.6, 32, wall);
+    this.sandbags(-2, 18);
+    this.sandbags(11, -6);
+    this.crateStack( -18, 16);
+    this.crateStack(18, -16);
     this.bounds(34);
 
     this.enemySpawns = [
@@ -403,10 +419,99 @@ export class World {
       new THREE.MeshStandardMaterial({ color: 0xc5ced3, metalness: 0.65, roughness: 0.32 })
     );
     dish.position.set(x, 5.1, z);
-    dish.scale.set(1, 0.38, 1);
-    dish.rotation.x = -0.85;
+    dish.scale.set(1, 0.28, 1);
+    dish.rotation.x = -0.95;
     dish.castShadow = true;
     this.root.add(dish);
+    const feed = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6),
+      new THREE.MeshStandardMaterial({ color: 0x8d969c, metalness: 0.5, roughness: 0.4 })
+    );
+    feed.position.set(x, 5.3, z + 0.7);
+    feed.rotation.x = 0.9;
+    this.root.add(feed);
+  }
+
+  sandbags(x, z) {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x6d6248, roughness: 0.92 });
+    for (let i = 0; i < 4; i++) {
+      const bag = this.mesh(new THREE.BoxGeometry(0.7, 0.28, 0.38), mat, x + (i % 2) * 0.15, 0.16 + Math.floor(i / 2) * 0.26, z + (i % 2) * 0.08);
+      bag.rotation.y = (i - 1.5) * 0.08;
+    }
+    this.addCollider(x, z, 1.5, 0.7, 0.6);
+  }
+
+  crateStack(x, z) {
+    const mat = new THREE.MeshStandardMaterial({ map: metalTexture("#4d4336"), roughness: 0.7 });
+    this.box(1.2, 1.1, 1.2, x, 0.55, z, mat);
+    this.box(1.1, 1.0, 1.1, x + 0.15, 1.55, z - 0.05, mat);
+  }
+
+  grassField() {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x3f5a34, roughness: 0.95 });
+    for (let i = 0; i < 28; i++) {
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.45 + (i % 3) * 0.1, 4), mat);
+      blade.position.set(-24 + (i * 7) % 48, 0.22, 8 + (i * 5) % 26);
+      this.root.add(blade);
+    }
+  }
+
+  addRain() {
+    const count = 700;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 70;
+      positions[i * 3 + 1] = Math.random() * 18;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 70;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    this.rain = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xb7c6d4, size: 0.06, transparent: true, opacity: 0.55 }));
+    this.root.add(this.rain);
+  }
+
+  buildRoof() {
+    const concrete = concreteTexture();
+    concrete.repeat.set(10, 10);
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(40, 40),
+      new THREE.MeshStandardMaterial({ map: concrete, roughness: 0.88 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    this.root.add(ground);
+    const wall = new THREE.MeshStandardMaterial({ color: 0x3a4146, roughness: 0.82 });
+    this.box(22, 1.1, 0.5, 0, 0.55, 16, wall);
+    this.box(22, 1.1, 0.5, 0, 0.55, -16, wall);
+    this.box(0.5, 1.1, 32, -11, 0.55, 0, wall);
+    this.box(0.5, 1.1, 32, 11, 0.55, 0, wall);
+    this.radar(0, -4);
+    this.box(3.4, 1.4, 2.2, -6, 0.7, 4, wall);
+    this.box(3.4, 1.4, 2.2, 6, 0.7, 2, wall);
+    this.sandbags(-3, 6);
+    this.sandbags(4, 5);
+    this.lamp(-7, 10, 0xffd2a8);
+    this.lamp(7, 10, 0xffd2a8);
+    this.enemySpawns = [
+      { x: -6, z: 8 },
+      { x: 6, z: 7 },
+      { x: -4, z: 1 },
+      { x: 5, z: -1 },
+      { x: -2, z: -8 },
+      { x: 3, z: -10 },
+    ];
+  }
+
+  tick(dt) {
+    if (this.water) this.water.position.y = -0.08 + Math.sin(performance.now() * 0.0015) * 0.03;
+    if (!this.rain) return;
+    const pos = this.rain.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let y = pos.getY(i) - dt * 14;
+      if (y < 0) y = 16 + Math.random() * 3;
+      pos.setY(i, y);
+    }
+    pos.needsUpdate = true;
   }
 
   windows(x, y, z, count) {
@@ -435,10 +540,21 @@ export class World {
   boat(x, z) {
     const hull = new THREE.Mesh(
       new THREE.BoxGeometry(3.2, 0.8, 7),
-      new THREE.MeshStandardMaterial({ color: 0x243038, roughness: 0.6 })
+      new THREE.MeshStandardMaterial({ color: 0x243038, roughness: 0.55, metalness: 0.15 })
     );
-    hull.position.set(x, 0.2, z);
+    hull.position.set(x, 0.25, z);
+    hull.castShadow = true;
     this.root.add(hull);
+    const cabin = new THREE.Mesh(
+      new THREE.BoxGeometry(2.2, 1.1, 2.2),
+      new THREE.MeshStandardMaterial({ color: 0x314049, roughness: 0.5 })
+    );
+    cabin.position.set(x, 1.1, z - 1.2);
+    cabin.castShadow = true;
+    this.root.add(cabin);
+    const lamp = new THREE.PointLight(0xffe0b0, 0.8, 10);
+    lamp.position.set(x, 1.8, z - 1.2);
+    this.root.add(lamp);
   }
 
   lamp(x, z, color) {

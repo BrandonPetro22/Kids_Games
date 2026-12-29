@@ -7,6 +7,9 @@ Open `index.html` in a browser, or serve this folder and play the three missions
 1. Low Tide
 2. Yard Lights
 3. Cold Uplink
+4. Open Channel
+
+This is a test build. The campaign, graphics, and missions are still being expanded.
 
 Desktop: click to look, WASD move, mouse fire, right click aim, R reload, E use, Shift sprint, C crouch, Esc pause.
 
