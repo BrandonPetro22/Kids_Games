@@ -2,7 +2,7 @@
 
 Original first-person campaign. This is separate from the kids games and is not linked from the kids landing page.
 
-Open `index.html` in a browser, or serve this folder and play the three missions:
+Open `index.html` in a browser, or serve this folder and play the four missions. Rook fights beside you:
 
 1. Low Tide
 2. Yard Lights

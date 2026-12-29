@@ -4,6 +4,7 @@ import { AudioBus } from "./audio.js";
 import { Input } from "./input.js";
 import { World } from "./world.js";
 import { Enemy, makeRifle } from "./actors.js";
+import { Squadmate } from "./squad.js";
 
 const canvas = document.getElementById("view");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -41,6 +42,7 @@ const state = {
   missionIndex: 0,
   mission: null,
   enemies: [],
+  squad: null,
   player: null,
   yaw: 0,
   pitch: 0,
@@ -77,6 +79,11 @@ function showScreen(id) {
   ui.screens.forEach((s) => s.classList.toggle("on", s.id === id));
   ui.hud.classList.toggle("on", id === "hud");
   ui.touch.classList.toggle("on", id === "hud" && input.touch);
+}
+
+function setSquadLabel(text) {
+  const el = document.getElementById("squad-label");
+  if (el) el.textContent = text;
 }
 
 function setSubtitle(who, line, seconds = 4.5) {
@@ -120,6 +127,8 @@ function openBrief(index) {
 function clearEnemies() {
   state.enemies.forEach((e) => scene.remove(e.mesh));
   state.enemies = [];
+  state.squad?.dispose();
+  state.squad = null;
   state.tracers.forEach((item) => scene.remove(item.line));
   state.tracers = [];
 }
@@ -147,7 +156,10 @@ function startMission(index) {
   state.hurtFlash = 0;
   state.regenDelay = 0;
   world.enemySpawns.forEach((s) => state.enemies.push(new Enemy(scene, s.x, s.z)));
-  flashlight.intensity = state.mission.theme === "dusk" || state.mission.theme === "dawn" ? 0.2 : 2.4;
+  state.squad = new Squadmate(scene, spawn.x - 2.15, spawn.z - 3.4);
+  setSquadLabel("ROOK · WITH YOU");
+  flashlight.intensity = state.mission.theme === "dusk" || state.mission.theme === "dawn" ? 0.05 : 2.4;
+  renderer.toneMappingExposure = state.mission.theme === "dawn" ? 1.42 : state.mission.theme === "bunker" ? 1.48 : state.mission.theme === "night" ? 1.22 : 1.28;
   state.mode = "playing";
   showScreen("hud");
   updateObjectiveHud();
@@ -246,6 +258,7 @@ function tryShoot() {
   state.shots += 1;
   state.fireCd = 0.1;
   state.recoil = Math.min(0.12, state.recoil + 0.035);
+  state.shake = Math.min(0.08, (state.shake || 0) + 0.025);
   muzzle.intensity = 3.5;
   if (rifle.userData.flash) rifle.userData.flash.material.opacity = 0.95;
   audio.shot();
@@ -367,7 +380,9 @@ function updatePlaying(dt) {
   camera.position.set(state.player.x, state.player.y + eye, state.player.z);
   camera.rotation.order = "YXZ";
   camera.rotation.y = state.yaw;
-  camera.rotation.x = state.pitch - state.recoil;
+  state.shake = Math.max(0, (state.shake || 0) - dt * 0.4);
+  camera.rotation.x = state.pitch - state.recoil + Math.sin(performance.now() * 0.04) * state.shake;
+  camera.rotation.z = Math.cos(performance.now() * 0.05) * state.shake * 0.4;
   state.recoil = Math.max(0, state.recoil - dt * 0.35);
 
   const moving = Math.hypot(state.player.vx, state.player.vz);
@@ -410,8 +425,9 @@ function updatePlaying(dt) {
 
   const usable = nearestUsable();
   const prompt = document.getElementById("prompt");
-  prompt.classList.toggle("on", Boolean(usable));
-  prompt.textContent = input.touch ? "USE" : "PRESS E TO USE";
+  const needsReload = state.mag === 0 && state.reserve > 0 && state.reloadT <= 0;
+  prompt.classList.toggle("on", Boolean(usable) || needsReload);
+  prompt.textContent = usable ? (input.touch ? "USE" : "PRESS E TO USE") : (input.touch ? "RELOAD" : "PRESS R TO RELOAD");
   if (usable && input.consumeUse()) completeObjective();
   else input.consumeUse();
 
@@ -434,6 +450,7 @@ function updatePlaying(dt) {
   state.enemies.forEach((enemy) => {
     enemy.update(dt, state.player, world, audio, playerHit, state.enemies);
   });
+  state.kills += state.squad?.update(dt, state.player, world, state.enemies, audio, state.yaw) || 0;
   world.tick(dt);
   updateTracers(dt);
   if (rifle.userData.flash) {
@@ -506,6 +523,7 @@ function updateMinimap() {
   state.enemies.forEach((enemy) => {
     if (enemy.alive) plot(enemy.mesh.position.x, enemy.mesh.position.z, "#d4543c", 3);
   });
+  if (state.squad) plot(state.squad.mesh.position.x, state.squad.mesh.position.z, "#7eb6e0", 3.4);
   const obj = currentObjective();
   if (obj) plot(obj.x, obj.z, "#e0a24a", 4);
   g.fillStyle = "#e8e2d4";

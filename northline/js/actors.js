@@ -1,96 +1,11 @@
 import * as THREE from "../vendor/three.module.js";
+import { makeSoldier } from "./figures.js";
 
-function mat(color, roughness = 0.75, metalness = 0.05) {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
-}
-
-function part(geo, material, x, y, z) {
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-export function makeSoldier() {
-  const g = new THREE.Group();
-  const cloth = mat(0x3d4638, 0.86);
-  const vest = mat(0x2a3128, 0.7);
-  const dark = mat(0x171b18, 0.62, 0.15);
-  const skin = mat(0x8d6a52, 0.68);
-  const boot = mat(0x1a1c1a, 0.8);
-  const metal = mat(0x1c201e, 0.4, 0.45);
-
-  const hips = part(new THREE.BoxGeometry(0.4, 0.2, 0.24), cloth, 0, 0.94, 0);
-  const torso = part(new THREE.BoxGeometry(0.48, 0.58, 0.28), vest, 0, 1.32, 0);
-  const pouch = part(new THREE.BoxGeometry(0.16, 0.14, 0.08), dark, 0.16, 1.22, 0.16);
-  const pack = part(new THREE.BoxGeometry(0.34, 0.38, 0.16), dark, 0, 1.34, -0.22);
-  const neck = part(new THREE.CylinderGeometry(0.07, 0.08, 0.1, 8), skin, 0, 1.64, 0);
-  const head = part(new THREE.SphereGeometry(0.15, 12, 10), skin, 0, 1.8, 0);
-  const helm = part(new THREE.SphereGeometry(0.17, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), dark, 0, 1.84, 0);
-  const brim = part(new THREE.BoxGeometry(0.28, 0.03, 0.12), dark, 0, 1.78, 0.12);
-  const legL = part(new THREE.BoxGeometry(0.15, 0.72, 0.17), cloth, -0.12, 0.46, 0);
-  const legR = part(new THREE.BoxGeometry(0.15, 0.72, 0.17), cloth, 0.12, 0.46, 0);
-  const bootL = part(new THREE.BoxGeometry(0.16, 0.12, 0.26), boot, -0.12, 0.08, 0.03);
-  const bootR = part(new THREE.BoxGeometry(0.16, 0.12, 0.26), boot, 0.12, 0.08, 0.03);
-  const armL = part(new THREE.BoxGeometry(0.12, 0.52, 0.12), cloth, -0.34, 1.28, 0.02);
-  const armR = part(new THREE.BoxGeometry(0.12, 0.46, 0.12), cloth, 0.3, 1.26, 0.12);
-  armR.rotation.x = -0.7;
-  const rifle = part(new THREE.BoxGeometry(0.06, 0.08, 0.72), metal, 0.22, 1.18, 0.34);
-  const barrel = part(new THREE.CylinderGeometry(0.015, 0.015, 0.28, 6), metal, 0.22, 1.2, 0.78);
-  barrel.rotation.x = Math.PI / 2;
-
-  g.add(hips, torso, pouch, pack, neck, head, helm, brim, legL, legR, bootL, bootR, armL, armR, rifle, barrel);
-  g.userData.parts = { legL, legR, torso, head, armL, armR };
-  return g;
-}
-
-export function makeRifle() {
-  const g = new THREE.Group();
-  const metal = mat(0x1a1d1b, 0.34, 0.62);
-  const poly = mat(0x2c312b, 0.68, 0.08);
-  const skin = mat(0x6e5344, 0.7);
-  const glove = mat(0x2a2e28, 0.78);
-
-  const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.42), metal);
-  const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.28), poly);
-  handguard.position.set(0, -0.005, -0.32);
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.34, 8), metal);
-  barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 0.015, -0.58);
-  const brake = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.018, 0.06, 8), metal);
-  brake.rotation.x = Math.PI / 2;
-  brake.position.set(0, 0.015, -0.76);
-  const mag = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.18, 0.09), poly);
-  mag.position.set(0, -0.13, 0.02);
-  mag.rotation.x = 0.15;
-  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.24), poly);
-  stock.position.set(0, -0.01, 0.3);
-  const sight = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.045, 0.1), metal);
-  sight.position.set(0, 0.07, -0.04);
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.05), poly);
-  grip.position.set(0, -0.1, 0.14);
-  grip.rotation.x = 0.3;
-  const handR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 0.1), glove);
-  handR.position.set(0.01, -0.08, 0.12);
-  const handL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.12), skin);
-  handL.position.set(-0.01, -0.05, -0.28);
-  const flash = new THREE.Mesh(
-    new THREE.SphereGeometry(0.045, 8, 6),
-    new THREE.MeshBasicMaterial({ color: 0xffd19a, transparent: true, opacity: 0 })
-  );
-  flash.position.set(0, 0.015, -0.82);
-
-  g.add(receiver, handguard, barrel, brake, mag, stock, sight, grip, handR, handL, flash);
-  g.userData.flash = flash;
-  g.scale.setScalar(0.92);
-  g.position.set(0.26, -0.26, -0.52);
-  return g;
-}
+export { makeSoldier, makeRifle } from "./figures.js";
 
 export class Enemy {
   constructor(scene, x, z) {
-    this.mesh = makeSoldier();
+    this.mesh = makeSoldier("hostile");
     this.mesh.position.set(x, 0, z);
     scene.add(this.mesh);
     this.hp = 100;

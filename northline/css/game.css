@@ -162,6 +162,12 @@ button.ghost { background: transparent; }
 }
 
 .vitals { min-width: 180px; }
+#squad-label {
+  margin-top: 6px;
+  color: #9ec4e0;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+}
 .bar {
   height: 8px;
   background: rgba(255,255,255,0.12);
